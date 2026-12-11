@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>CpuSimulator</RootNamespace>
+    <AssemblyName>CPUSimulator</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Public members are documented where the architecture matters; trivial members are not. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Product>CPU//SIM</Product>
+    <Description>Interactive 5-stage pipelined RISC CPU simulator with cache simulation.</Description>
+  </PropertyGroup>
+
+</Project>
