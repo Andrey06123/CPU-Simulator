@@ -13,6 +13,7 @@ public sealed class AluView : Control, IThemeable
     private AluResult? _alu;
     private Instruction? _instruction;
     private bool _current;
+    private BitGrid _layout;
 
     public AluView()
     {
@@ -41,7 +42,7 @@ public sealed class AluView : Control, IThemeable
         g.Clear(_p.Panel);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        float pad = 12;
+        float pad = 12 * DeviceDpi / 96f;
 
         if (_alu is null)
         {
@@ -51,7 +52,7 @@ public sealed class AluView : Control, IThemeable
 
         var a = _alu;
         string head = (_instruction is null ? "ALU" : $"{_instruction.Label}  {_instruction.Text}") + (_current ? "   · this cycle" : "   · most recent");
-        g.DrawLeft(head, AppFonts.CodeBold, _current ? _p.Accent : _p.TextMuted, new RectangleF(pad, 6, Width - 2 * pad, 20));
+        g.DrawLeft(head, AppFonts.CodeBold, _current ? _p.Accent : _p.TextMuted, new RectangleF(pad, 6 * DeviceDpi / 96f, Width - 2 * pad, 20 * DeviceDpi / 96f));
         string how = a.Operation switch
         {
             AluOperation.Add => "Addition: A + B through a 32-bit ripple-carry adder.",
@@ -61,22 +62,22 @@ public sealed class AluView : Control, IThemeable
             AluOperation.Or => "Bitwise OR: each result bit is 1 when either bit is 1.",
             _ => "Bitwise XOR: each result bit is 1 when the bits differ.",
         };
-        g.DrawLeft(how, AppFonts.UiSmall, _p.TextMuted, new RectangleF(pad, 26, Width - 2 * pad, 18));
+        g.DrawLeft(how, AppFonts.UiSmall, _p.TextMuted, new RectangleF(pad, 28 * DeviceDpi / 96f, Width - 2 * pad, 18 * DeviceDpi / 96f));
 
-        float labelW = 54;
-        float gap = 4;
-        float cell = Math.Clamp((Width - 2 * pad - labelW - 7 * gap - 18) / 32f, 7f, 18f);
-        float x0 = pad + labelW + 18;
-        float y = 52;
-        float h = Math.Max(14, cell + 2);
+        float s = DeviceDpi / 96f;
+        float labelW = Math.Max(54 * s, g.MeasureString("result", AppFonts.CodeSmall).Width + 4 * s);
+        _layout = new BitGrid(pad, labelW, 4 * s, s, Width);
+        float cell = _layout.Cell, h = _layout.RowHeight, x0 = _layout.X0;
+        float y = 50 * s;
 
-        float BitX(int bit) => x0 + (31 - bit) * cell + (31 - bit) / 4 * gap;
+        float BitX(int bit) => _layout.BitX(bit);
 
-        // Bit index header.
-        for (int bit = 31; bit >= 0; bit -= 4)
-            g.DrawCentered(bit.ToString(), AppFonts.CodeTiny, _p.TextMuted, new RectangleF(BitX(bit), y, cell * 1.6f, 12));
-        y += 14;
-
+        // Bit index header: one label per nibble, left-aligned over its first bit.
+        float headH = AppFonts.CodeTiny.GetHeight(g) + 2;
+        using (var tiny = new SolidBrush(_p.TextMuted))
+            for (int bit = 31; bit >= 0; bit -= 4)
+                g.DrawString(bit.ToString(), AppFonts.CodeTiny, tiny, BitX(bit) - 1, y);
+        y += headH;
         bool overflowBit = a.UsesAdder && (a.CarryInto(31) ^ a.CarryInto(32)) == 1;
         if (overflowBit)
         {
@@ -88,7 +89,7 @@ public sealed class AluView : Control, IThemeable
         if (a.UsesAdder)
         {
             g.DrawLeft("carry", AppFonts.Header, _p.Warning, new RectangleF(pad, y, labelW, h));
-            var outRect = new RectangleF(x0 - 16, y + 1, cell - 1, h - 2);
+            var outRect = new RectangleF(x0 - 16 * s, y + 1, cell - 1, h - 2);
             DrawBit(g, outRect, a.CarryInto(32), _p.Warning, strong: true);
             for (int bit = 31; bit >= 0; bit--)
                 DrawBit(g, new RectangleF(BitX(bit), y + 1, cell - 1, h - 2), a.CarryInto(bit), _p.Warning, strong: false);
@@ -105,7 +106,7 @@ public sealed class AluView : Control, IThemeable
         DrawRow(g, inverted ? "~B" : "B", a.AdderB, _p.StageIf, ref y);
 
         using (var sep = new Pen(_p.Border, 1.5f)) g.DrawLine(sep, x0, y + 1, BitX(0) + cell, y + 1);
-        g.DrawLeft(a.Symbol, AppFonts.CodeBold, _p.TextMuted, new RectangleF(x0 - 18, y - h, 18, h));
+        g.DrawLeft(a.Symbol, AppFonts.CodeBold, _p.TextMuted, new RectangleF(x0 - 18 * s, y - h, 18 * s, h));
         y += 5;
         DrawRow(g, a.Operation == AluOperation.Slt ? "A−B" : "result", a.AdderOutput, _p.StageEx, ref y);
 
@@ -117,10 +118,11 @@ public sealed class AluView : Control, IThemeable
             ($"B      = {a.B,12}   0x{(uint)a.B:X8}" + (inverted ? $"   (~B = 0x{(uint)a.AdderB:X8}, carry-in = {a.CarryIn})" : string.Empty), _p.Text),
             ($"result = {a.Value,12}   0x{(uint)a.Value:X8}   unsigned {(uint)a.Value}", _p.Accent),
         };
+        float lineH = AppFonts.CodeSmall.GetHeight(g) + 3;
         foreach (var (text, color) in lines)
         {
-            g.DrawLeft(text, AppFonts.CodeSmall, color, new RectangleF(pad, y, Width - 2 * pad, 18));
-            y += 18;
+            g.DrawLeft(text, AppFonts.CodeSmall, color, new RectangleF(pad, y, Width - 2 * pad, lineH));
+            y += lineH;
         }
 
         // Flags.
@@ -136,16 +138,16 @@ public sealed class AluView : Control, IThemeable
         foreach (var f in flags)
         {
             bool on = a.Flags.HasFlag(f.Flag);
-            var r = new RectangleF(fx, y, 46, 26);
+            var r = new RectangleF(fx, y, 46 * s, 26 * s);
             using (var b = new SolidBrush(on ? f.Color.WithAlpha(70) : _p.PanelAlt)) g.FillRounded(b, r, 6);
             using (var pen = new Pen(on ? f.Color : _p.Border)) g.DrawRounded(pen, r, 6);
             g.DrawCentered($"{f.Name} {(on ? 1 : 0)}", AppFonts.CodeBold, on ? _p.Text : _p.TextMuted, r);
-            fx += 54;
+            fx += 54 * s;
         }
 
         if (overflowBit)
-            g.DrawLeft("Signed overflow!", AppFonts.UiBold, _p.Hazard, new RectangleF(fx + 6, y, Width - fx - pad, 26));
-        y += 34;
+            g.DrawLeft("Signed overflow!", AppFonts.UiBold, _p.Hazard, new RectangleF(fx + 6 * s, y, Width - fx - pad, 26 * s));
+        y += 34 * s;
 
         foreach (string line in a.ExplainFlags())
         {
@@ -161,29 +163,30 @@ public sealed class AluView : Control, IThemeable
             string note = instr.IsBranch
                 ? "Branches use the ALU to compare (Z = equal) but do not change the architectural flags."
                 : "Address calculation: the flags are not written back for loads and stores.";
-            g.DrawLeft(note, AppFonts.UiSmall, _p.TextMuted, new RectangleF(pad, y, Width - 2 * pad, 18));
+            g.DrawLeft(note, AppFonts.UiSmall, _p.TextMuted, new RectangleF(pad, y, Width - 2 * pad, 18 * DeviceDpi / 96f));
         }
     }
 
     private void DrawRow(Graphics g, string label, int value, Color color, ref float y)
     {
-        float pad = 12, labelW = 54, gap = 4;
-        float cell = Math.Clamp((Width - 2 * pad - labelW - 7 * gap - 18) / 32f, 7f, 18f);
-        float x0 = pad + labelW + 18;
-        float h = Math.Max(14, cell + 2);
-        g.DrawLeft(label, AppFonts.CodeSmall, color, new RectangleF(pad, y, labelW, h));
+        var l = _layout;
+        g.DrawLeft(label, AppFonts.CodeSmall, color, new RectangleF(l.Pad, y, l.LabelWidth, l.RowHeight));
         for (int bit = 31; bit >= 0; bit--)
-        {
-            float x = x0 + (31 - bit) * cell + (31 - bit) / 4 * gap;
-            DrawBit(g, new RectangleF(x, y + 1, cell - 1, h - 2), (value >> bit) & 1, color, strong: bit == 31);
-        }
-
-        y += h + 2;
+            DrawBit(g, new RectangleF(l.BitX(bit), y + 1, l.Cell - 1, l.RowHeight - 2), (value >> bit) & 1, color, strong: bit == 31);
+        y += l.RowHeight + 2;
     }
 
+    /// <summary>Geometry of the bit grid, scaled for the current DPI.</summary>
+    private readonly record struct BitGrid(float Pad, float LabelWidth, float Gap, float Scale, int Width)
+    {
+        public float X0 => Pad + LabelWidth + 18 * Scale;
+        public float Cell => Math.Clamp((Width - X0 - Pad - 7 * Gap) / 32f, 7f * Scale, 18f * Scale);
+        public float RowHeight => Math.Max(14 * Scale, Cell + 2);
+        public float BitX(int bit) => X0 + (31 - bit) * Cell + (31 - bit) / 4 * Gap;
+    }
     private void DrawBit(Graphics g, RectangleF r, int bit, Color color, bool strong)
     {
         using (var b = new SolidBrush(bit == 1 ? color.WithAlpha(strong ? 150 : 95) : _p.PanelAlt)) g.FillRounded(b, r, 2.5f);
-        if (r.Width >= 9) g.DrawCentered(bit.ToString(), AppFonts.CodeTiny, bit == 1 ? _p.Text : _p.TextMuted, r);
+        if (r.Width >= AppFonts.CodeTiny.GetHeight(g) * 0.6f) g.DrawCentered(bit.ToString(), AppFonts.CodeTiny, bit == 1 ? _p.Text : _p.TextMuted, r);
     }
 }

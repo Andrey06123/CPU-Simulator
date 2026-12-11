@@ -48,11 +48,16 @@ public sealed class CachePanel : UserControl, IThemeable
         AddPair(config, "Size", _size, "Block", _block);
         AddPair(config, "Assoc.", _assoc, "Replace", _replacement);
         AddPair(config, "Write hit", _write, "Write miss", _allocate);
+        var penaltyRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, Anchor = AnchorStyles.Left };
+        _penalty.Margin = new Padding(0, 3, 4, 0);
+        penaltyRow.Controls.Add(_penalty);
+        penaltyRow.Controls.Add(new Label { Text = "cycles", AutoSize = true, Tag = "muted", Font = AppFonts.UiSmall, Margin = new Padding(0, 7, 0, 0) });
         config.Controls.Add(Caption("Miss pen."));
-        config.Controls.Add(_penalty);
-        config.Controls.Add(new Label { Text = "cycles", AutoSize = true, Tag = "muted", Font = AppFonts.UiSmall, Anchor = AnchorStyles.Left });
+        config.Controls.Add(penaltyRow);
         config.Controls.Add(_apply);
+        config.SetColumnSpan(_apply, 2);
         _apply.Anchor = AnchorStyles.Right;
+        _apply.Margin = new Padding(0, 4, 10, 4);
         _apply.Click += (_, _) => ApplyClicked();
 
         _grid.Dock = DockStyle.Fill;
@@ -126,7 +131,7 @@ public sealed class CachePanel : UserControl, IThemeable
         var access = record?.CacheAccesses.LastOrDefault();
         if (flashChanges && access != null && access.Way >= 0)
             _flash.Mark(access.Index * cache.Config.Ways + access.Way);
-        _lastAccess = flashChanges ? access ?? _lastAccess : state.LastCacheAccess;
+        _lastAccess = access ?? state.LastCacheAccess;
 
         for (int s = 0; s < cache.Config.SetCount; s++)
         {
@@ -362,7 +367,7 @@ public sealed class AddressSplitView : Control, IThemeable
         Field("INDEX", indexBits, offsetBits, _p.Accent, index.ToString());
         Field("OFFSET", offsetBits, 0, _p.Warning, offset.ToString());
 
-        // Field braces and labels.
+        // Field braces with short names under each field, then a legend line with the values.
         float by = y + h + 4;
         foreach (var s in spans)
         {
@@ -370,17 +375,26 @@ public sealed class AddressSplitView : Control, IThemeable
             g.DrawLine(pen, s.X0, by, s.X1, by);
             g.DrawLine(pen, s.X0, by - 3, s.X0, by);
             g.DrawLine(pen, s.X1, by - 3, s.X1, by);
-            string label = $"{s.Name} ({(s.Name == "TAG" ? tagBits : s.Name == "INDEX" ? indexBits : offsetBits)}b) = {s.Value}";
-            var size = g.MeasureString(label, AppFonts.CodeTiny);
-            float lx = Math.Clamp((s.X0 + s.X1) / 2 - size.Width / 2, pad, Width - size.Width - pad);
-            using var brush = new SolidBrush(s.Color);
-            g.DrawString(label, AppFonts.CodeTiny, brush, lx, by + 2);
+            string shortName = s.Name switch { "INDEX" => "IDX", "OFFSET" => "OFF", _ => s.Name };
+            g.DrawCentered(shortName, AppFonts.CodeTiny, s.Color, new RectangleF(s.X0 - 6, by + 1, s.X1 - s.X0 + 12, 14));
         }
 
-        if (indexBits == 0)
-            g.DrawLeft("Fully associative: no index bits, the tag is compared in every way.", AppFonts.UiSmall, _p.TextMuted, new RectangleF(pad, by + 16, Width - 2 * pad, 16));
-        else if (_access != null)
-            g.DrawLeft(_access.Description, AppFonts.UiSmall, _p.TextMuted, new RectangleF(pad, by + 16, Width - 2 * pad, 16));
+        float lx = pad;
+        float ly = by + 18;
+        foreach (var s in spans)
+        {
+            int bits = s.Name == "TAG" ? tagBits : s.Name == "INDEX" ? indexBits : offsetBits;
+            string label = $"{s.Name} {bits}b = {s.Value}";
+            var size = g.MeasureString(label, AppFonts.CodeTiny);
+            using (var dot = new SolidBrush(s.Color)) g.FillEllipse(dot, lx, ly + 4, 7, 7);
+            using (var brush = new SolidBrush(s.Color)) g.DrawString(label, AppFonts.CodeTiny, brush, lx + 10, ly);
+            lx += size.Width + 22;
+        }
+
+        string description = indexBits == 0
+            ? "Fully associative: no index bits, the tag is compared in every way."
+            : _access?.Description ?? string.Empty;
+        g.DrawLeft(description, AppFonts.UiSmall, _p.TextMuted, new RectangleF(pad, ly + 16, Width - 2 * pad, 16));
 
         // Stat tiles.
         float ty = Height - 52, tw = (Width - 2 * pad - 3 * 6) / 4f;
