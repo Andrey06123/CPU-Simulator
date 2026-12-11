@@ -1,4 +1,4 @@
-﻿using System.Drawing.Drawing2D;
+using System.Drawing.Drawing2D;
 using CpuSimulator.Core;
 
 namespace CpuSimulator.UI;
@@ -284,7 +284,7 @@ public sealed class PipelineDiagramView : Control, IThemeable
         }
 
         g.DrawLeft("INSTRUCTION", AppFonts.Header, _p.TextMuted, new RectangleF(8, 0, lw - 60, hh));
-        g.DrawLeft("CYCLE в†’", AppFonts.Header, _p.TextMuted, new RectangleF(lw - 64 * S, 0, 62 * S, hh));
+        g.DrawLeft("CYCLE →", AppFonts.Header, _p.TextMuted, new RectangleF(lw - 64 * S, 0, 62 * S, hh));
 
         // Corner between scrollbars.
         using var corner = new SolidBrush(_p.Panel);
@@ -300,7 +300,7 @@ public sealed class PipelineDiagramView : Control, IThemeable
         {
             fill = _p.Hazard.WithAlpha(_p.IsDark ? 70 : 60);
             text = _p.Hazard;
-            label = "вњ•";
+            label = "✕";
         }
         else if (slot.Stalled)
         {
@@ -362,15 +362,15 @@ public sealed class PipelineDiagramView : Control, IThemeable
     {
         if (hit.Row < 0) return null;
         var row = _rows[hit.Row];
-        if (overLabel) return row.Instruction.Explain() + $"\nFetched in cycle {row.FetchCycle}" + (_flushed.Contains(row.SeqId) ? " вЂ” later flushed (wrong path)" : string.Empty);
+        if (overLabel) return row.Instruction.Explain() + $"\nFetched in cycle {row.FetchCycle}" + (_flushed.Contains(row.SeqId) ? " — later flushed (wrong path)" : string.Empty);
         if (hit.Cycle < 1) return null;
         var rec = _history[(int)hit.Cycle - 1];
         var slot = rec.Stages.FirstOrDefault(s => s.SeqId == row.SeqId);
         if (slot is null) return null;
-        string head = $"Cycle {hit.Cycle} В· #{row.SeqId} {row.Instruction.Label} {row.Instruction.Text} В· {slot.Stage}" +
+        string head = $"Cycle {hit.Cycle} · #{row.SeqId} {row.Instruction.Label} {row.Instruction.Text} · {slot.Stage}" +
                       (slot.Stalled ? " (stalled)" : slot.Flushed ? " (flushed)" : string.Empty);
         var fwd = rec.Forwards.Where(f => f.ConsumerSeq == row.SeqId)
-            .Select(f => $"R{f.Register} forwarded {ForwardingUnit.Name(f.Source)} в†’ EX (value {f.Value})").ToList();
+            .Select(f => $"R{f.Register} forwarded {ForwardingUnit.Name(f.Source)} → EX (value {f.Value})").ToList();
         return head + "\n" + slot.Note + (fwd.Count > 0 ? "\n" + string.Join("\n", fwd) : string.Empty);
     }
 

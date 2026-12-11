@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Text.RegularExpressions;
 using CpuSimulator.Core;
@@ -162,7 +162,7 @@ public sealed class CodeEditor : UserControl, IThemeable
         _problems.Items.Clear();
         foreach (var e in errors) _problems.Items.Add(e);
         _problems.EndUpdate();
-        _problemsHeader.Text = errors.Count == 0 ? "вњ“  " + successMessage : $"PROBLEMS ({errors.Count})";
+        _problemsHeader.Text = errors.Count == 0 ? "✓  " + successMessage : $"PROBLEMS ({errors.Count})";
         _problemsHeader.ForeColor = errors.Count == 0 ? _p.Success : _p.Hazard;
         _gutter.Invalidate();
     }
