@@ -16,7 +16,7 @@ public sealed class PipelineDiagramView : Control, IThemeable
 {
     private readonly HScrollBar _hScroll = new() { Dock = DockStyle.Bottom, SmallChange = 20 };
     private readonly VScrollBar _vScroll = new() { Dock = DockStyle.Right, SmallChange = 20 };
-    private readonly ToolTip _toolTip = new() { InitialDelay = 350, AutoPopDelay = 20000, ReshowDelay = 100 };
+    private readonly ThemedToolTip _toolTip = new();
     private readonly HashSet<long> _flushed = new();
     private Palette _p = ThemeManager.Current;
     private IReadOnlyList<CycleRecord> _history = Array.Empty<CycleRecord>();
@@ -45,7 +45,7 @@ public sealed class PipelineDiagramView : Control, IThemeable
     public event EventHandler<Instruction>? InstructionClicked;
 
     private float S => DeviceDpi / 96f;
-    private int LabelWidth => (int)(250 * S);
+    private int LabelWidth => (int)(205 * S);
     private int HeaderHeight => (int)(26 * S);
     private int CellWidth => (int)(40 * S);
     private int CellHeight => (int)(22 * S);
@@ -355,7 +355,7 @@ public sealed class PipelineDiagramView : Control, IThemeable
         if (tip == _lastTip) return;
         _lastTip = tip;
         if (tip is null) _toolTip.Hide(this);
-        else _toolTip.Show(tip, this, e.X + 16, e.Y + 18, 20000);
+        else _toolTip.ShowAt(tip, this, e.X + 16, e.Y + 18);
     }
 
     private string? TooltipFor((int Row, long Cycle) hit, bool overLabel)

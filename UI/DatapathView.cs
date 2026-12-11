@@ -25,7 +25,12 @@ public sealed class DatapathView : Control, IThemeable
     private static readonly string[] LatchNames = { "IF/ID", "ID/EX", "EX/MEM", "MEM/WB" };
 
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 16 };
-    private readonly ToolTip _toolTip = new() { InitialDelay = 400, ReshowDelay = 100, AutoPopDelay = 15000 };
+    private readonly ThemedToolTip _toolTip = new();
+    private static readonly Font FTiny = new(AppFonts.CodeTiny.FontFamily, 10f, GraphicsUnit.Pixel);
+    private static readonly Font FCode = new(AppFonts.Code.FontFamily, 12f, GraphicsUnit.Pixel);
+    private static readonly Font FCodeBold = new(AppFonts.Code.FontFamily, 13f, FontStyle.Bold, GraphicsUnit.Pixel);
+    private static readonly Font FUi = new("Segoe UI", 11.5f, GraphicsUnit.Pixel);
+    private static readonly Font FHeader = new("Segoe UI Semibold", 10.5f, GraphicsUnit.Pixel);
     private readonly List<(RectangleF Rect, Func<string> Text)> _hotspots = new();
     private Palette _p = ThemeManager.Current;
     private CpuState? _state;
@@ -44,7 +49,6 @@ public sealed class DatapathView : Control, IThemeable
             if (AnimationProgress >= 1f) _timer.Stop();
             Invalidate();
         };
-        _toolTip.OwnerDraw = false;
     }
 
     /// <summary>Duration of the wire animation after each cycle.</summary>
@@ -165,7 +169,7 @@ public sealed class DatapathView : Control, IThemeable
 
             using (var pen = new Pen(slot is { Instruction: not null } ? stageColor : _p.Border, 1.2f)) g.DrawRounded(pen, rect, 7);
 
-            g.DrawLeft(stage.ToString(), AppFonts.CodeBold, stageColor, new RectangleF(rect.X + 8, rect.Y + 3, 60, 18));
+            g.DrawLeft(stage.ToString(), FCodeBold, stageColor, new RectangleF(rect.X + 8, rect.Y + 3, 60, 18));
             string status = slot switch
             {
                 { Flushed: true } => "FLUSHED",
@@ -178,7 +182,7 @@ public sealed class DatapathView : Control, IThemeable
                 Color statusColor = slot!.Flushed ? _p.Hazard : slot.Stalled ? _p.Warning : _p.TextMuted;
                 using var sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
                 using var b = new SolidBrush(statusColor);
-                g.DrawString(status, AppFonts.Header, b, new RectangleF(rect.X, rect.Y + 3, rect.Width - 8, 18), sf);
+                g.DrawString(status, FHeader, b, new RectangleF(rect.X, rect.Y + 3, rect.Width - 8, 18), sf);
             }
 
             string text = slot switch
@@ -188,7 +192,7 @@ public sealed class DatapathView : Control, IThemeable
                 null => "—",
                 _ => "—",
             };
-            g.DrawLeft(text, AppFonts.CodeSmall, slot?.Instruction != null ? _p.Text : _p.TextMuted, new RectangleF(rect.X + 8, rect.Y + 24, rect.Width - 12, 20));
+            g.DrawLeft(text, FCode, slot?.Instruction != null ? _p.Text : _p.TextMuted, new RectangleF(rect.X + 8, rect.Y + 24, rect.Width - 12, 20));
 
             var captured = slot;
             _hotspots.Add((rect, () => captured is null ? $"{stage}: idle" : $"{stage} — {captured.Note}"));
@@ -197,7 +201,7 @@ public sealed class DatapathView : Control, IThemeable
 
     // ------------------------------------------------------------------ Geometry
 
-    private static readonly RectangleF PcRect = new(18, 205, 34, 64);
+    private static readonly RectangleF PcRect = new(8, 205, 48, 64);
     private static readonly RectangleF PcAdder = new(70, 92, 34, 52);
     private static readonly RectangleF IMemRect = new(92, 182, 92, 116);
     private static readonly RectangleF RegFileRect = new(268, 172, 118, 138);
@@ -228,7 +232,7 @@ public sealed class DatapathView : Control, IThemeable
         bool wbActive = wbSlot?.Instruction?.WritesRegister == true;
 
         // IF
-        wires.Add(new Wire(PipelineStage.IF, ifActive, new PointF(52, 237), new PointF(92, 237)));
+        wires.Add(new Wire(PipelineStage.IF, ifActive, new PointF(56, 237), new PointF(92, 237)));
         wires.Add(new Wire(PipelineStage.IF, ifActive, new PointF(184, 240), new PointF(212, 240)));
         wires.Add(new Wire(PipelineStage.IF, ifActive, new PointF(60, 237), new PointF(60, 118), new PointF(70, 118)));
         wires.Add(new Wire(PipelineStage.IF, ifActive, new PointF(104, 118), new PointF(212, 118)));
@@ -311,12 +315,12 @@ public sealed class DatapathView : Control, IThemeable
             DrawPolyline(g, pen, wire.Points, true);
             var mid = wire.Points[2];
             string label = $"R{f.Register}={f.Value} ({ForwardingUnit.Name(f.Source)})";
-            var size = g.MeasureString(label, AppFonts.CodeTiny);
+            var size = g.MeasureString(label, FTiny);
             float lx = f.Source == ForwardSource.ExMem ? 560 : 600;
             float ly = f.Source == ForwardSource.ExMem ? 146 + (f.Operand == 'B' ? -14 : 0) : 414 + (f.Operand == 'B' ? -14 : 0);
             var lr = new RectangleF(lx, ly, size.Width + 8, 14);
             using (var bg = new SolidBrush(_p.Panel)) g.FillRounded(bg, lr, 4);
-            using (var b = new SolidBrush(_p.Secondary)) g.DrawString(label, AppFonts.CodeTiny, b, lr.X + 4, lr.Y + 1);
+            using (var b = new SolidBrush(_p.Secondary)) g.DrawString(label, FTiny, b, lr.X + 4, lr.Y + 1);
             _ = mid;
         }
     }
@@ -366,12 +370,12 @@ public sealed class DatapathView : Control, IThemeable
             using var pen = new Pen(active ? _p.StageEx : _p.Border, 1.6f);
             g.FillPath(fill, path);
             g.DrawPath(pen, path);
-            g.DrawCentered("ALU", AppFonts.CodeBold, active ? _p.Text : _p.TextMuted, new RectangleF(574, 226, 50, 18));
+            g.DrawCentered("ALU", FCodeBold, active ? _p.Text : _p.TextMuted, new RectangleF(574, 226, 50, 18));
             if (active)
             {
                 var alu = _record!.Alu!;
-                g.DrawCentered(alu.Symbol, AppFonts.CodeSmall, _p.StageEx, new RectangleF(574, 244, 50, 16));
-                g.DrawLeft(alu.Value.ToString(), AppFonts.CodeTiny, _p.Text, new RectangleF(630, 226, 60, 14));
+                g.DrawCentered(alu.Symbol, FCode, _p.StageEx, new RectangleF(574, 244, 50, 16));
+                g.DrawLeft(alu.Value.ToString(), FTiny, _p.Text, new RectangleF(630, 226, 60, 14));
             }
 
             _hotspots.Add((new RectangleF(560, 168, 66, 156), () =>
@@ -404,7 +408,7 @@ public sealed class DatapathView : Control, IThemeable
         var cacheRect = new RectangleF(DMemRect.X + 12, DMemRect.Bottom - 46, DMemRect.Width - 24, 34);
         using (var cfill = new SolidBrush(memAccess ? memColor.WithAlpha(50) : _p.Panel)) g.FillRounded(cfill, cacheRect, 5);
         using (var cpen = new Pen(memAccess ? memColor : _p.Border)) g.DrawRounded(cpen, cacheRect, 5);
-        g.DrawCentered(access is null ? "L1 D$" : access.Hit ? "L1 D$  HIT" : "L1 D$  MISS", AppFonts.CodeSmall, memAccess ? memColor : _p.TextMuted, cacheRect);
+        g.DrawCentered(access is null ? "L1 D$" : access.Hit ? "L1 D$  HIT" : "L1 D$  MISS", FCode, memAccess ? memColor : _p.TextMuted, cacheRect);
 
         // WB mux.
         Mux(g, WbMuxRect, false, SlotOf(PipelineStage.WB)?.Instruction?.WritesRegister == true ? _p.StageWb : null);
@@ -431,12 +435,12 @@ public sealed class DatapathView : Control, IThemeable
             var state = g.Save();
             g.TranslateTransform(r.X + r.Width / 2, r.Y + r.Height / 2);
             g.RotateTransform(-90);
-            g.DrawCentered(LatchNames[i], AppFonts.Header, e is { IsBubble: false } ? _p.Text : _p.TextMuted, new RectangleF(-r.Height / 2, -r.Width / 2, r.Height, r.Width));
+            g.DrawCentered(LatchNames[i], FHeader, e is { IsBubble: false } ? _p.Text : _p.TextMuted, new RectangleF(-r.Height / 2, -r.Width / 2, r.Height, r.Width));
             g.Restore(state);
 
             // Latch contents under the bar.
             string content = LatchContent(i, e);
-            g.DrawCentered(content, AppFonts.CodeTiny, _p.TextMuted, new RectangleF(LatchX[i] - 55, 424, 112, 14));
+            g.DrawCentered(content, FTiny, _p.TextMuted, new RectangleF(LatchX[i] - 55, 424, 112, 14));
             int index = i;
             _hotspots.Add((r, () => LatchTooltip(index, entries[index])));
         }
@@ -517,11 +521,11 @@ public sealed class DatapathView : Control, IThemeable
             HazardKind.Control => h.Resolution == HazardResolution.Flush ? $"FLUSH · {h.PenaltyCycles} cycle{(h.PenaltyCycles == 1 ? string.Empty : "s")} lost" : "STALL · control",
             _ => "STALL · structural (memory port)",
         };
-        var size = g.MeasureString(text, AppFonts.Header);
+        var size = g.MeasureString(text, FHeader);
         var r = new RectangleF(HazardRect.X, HazardRect.Y - 20, size.Width + 16, 17);
         using (var b = new SolidBrush(_p.Hazard.WithAlpha(40))) g.FillRounded(b, r, 8);
         using (var pen = new Pen(_p.Hazard)) g.DrawRounded(pen, r, 8);
-        g.DrawCentered(text, AppFonts.Header, _p.Hazard, r);
+        g.DrawCentered(text, FHeader, _p.Hazard, r);
         _hotspots.Add((r, () => string.Join("\n", hazards.Select(x => x.Message))));
     }
 
@@ -534,8 +538,8 @@ public sealed class DatapathView : Control, IThemeable
         var titleRect = value.Length > 0 ? new RectangleF(r.X, r.Y + 4, r.Width, r.Height / 2) : r;
         using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
         using (var b = new SolidBrush(active ? _p.Text : _p.TextMuted))
-            g.DrawString(title, AppFonts.UiSmall, b, titleRect, sf);
-        if (value.Length > 0) g.DrawCentered(value, AppFonts.CodeTiny, c, new RectangleF(r.X, r.Y + r.Height / 2, r.Width, r.Height / 2 - 4));
+            g.DrawString(title, FUi, b, titleRect, sf);
+        if (value.Length > 0) g.DrawCentered(value, FTiny, c, new RectangleF(r.X, r.Y + r.Height / 2, r.Width, r.Height / 2 - 4));
         _hotspots.Add((r, tip));
     }
 
@@ -544,7 +548,7 @@ public sealed class DatapathView : Control, IThemeable
         bool active = SlotOf(stage) is { Instruction: not null };
         using (var fill = new SolidBrush(_p.PanelAlt)) g.FillEllipse(fill, r);
         using (var pen = new Pen(active ? _p.StageColor(stage) : _p.Border, 1.2f)) g.DrawEllipse(pen, r);
-        g.DrawCentered(text, AppFonts.UiSmall, _p.TextMuted, r);
+        g.DrawCentered(text, FUi, _p.TextMuted, r);
         _hotspots.Add((r, () => "Sign extension: widens the 16-bit immediate to 32 bits."));
     }
 
@@ -553,7 +557,7 @@ public sealed class DatapathView : Control, IThemeable
         var pts = new[] { new PointF(r.X, r.Y), new PointF(r.Right, r.Y + r.Height * 0.25f), new PointF(r.Right, r.Y + r.Height * 0.75f), new PointF(r.X, r.Bottom) };
         using (var fill = new SolidBrush(_p.PanelAlt)) g.FillPolygon(fill, pts);
         using (var pen = new Pen(_p.Border, 1.2f)) g.DrawPolygon(pen, pts);
-        g.DrawCentered(label, AppFonts.CodeTiny, _p.TextMuted, r);
+        g.DrawCentered(label, FTiny, _p.TextMuted, r);
     }
 
     private void Mux(Graphics g, RectangleF r, bool forwarded, Color? activeColor = null)
@@ -561,7 +565,7 @@ public sealed class DatapathView : Control, IThemeable
         Color c = forwarded ? _p.Secondary : activeColor ?? _p.Border;
         using (var fill = new SolidBrush(forwarded ? _p.Secondary.WithAlpha(50) : _p.PanelAlt)) g.FillRounded(fill, r, 9);
         using (var pen = new Pen(c, 1.3f)) g.DrawRounded(pen, r, 9);
-        g.DrawCentered("M", AppFonts.CodeTiny, forwarded ? _p.Secondary : _p.TextMuted, r);
+        g.DrawCentered("M", FTiny, forwarded ? _p.Secondary : _p.TextMuted, r);
     }
 
     private void DrawUnit(Graphics g, RectangleF r, string title, Color color, bool active, Func<string> tip)
@@ -569,7 +573,7 @@ public sealed class DatapathView : Control, IThemeable
         using (var fill = new SolidBrush(active ? color.WithAlpha(40) : _p.PanelAlt)) g.FillRounded(fill, r, 6);
         using (var pen = new Pen(active ? color : _p.Border, active ? 1.6f : 1f) { DashStyle = active ? DashStyle.Solid : DashStyle.Dash })
             g.DrawRounded(pen, r, 6);
-        g.DrawCentered(title, AppFonts.UiSmall, active ? color : _p.TextMuted, r);
+        g.DrawCentered(title, FUi, active ? color : _p.TextMuted, r);
         _hotspots.Add((r, tip));
     }
 
@@ -593,7 +597,7 @@ public sealed class DatapathView : Control, IThemeable
         if (tip == _lastTip) return;
         _lastTip = tip;
         if (tip is null) _toolTip.Hide(this);
-        else _toolTip.Show(tip, this, e.X + 16, e.Y + 18, 15000);
+        else _toolTip.ShowAt(tip, this, e.X + 16, e.Y + 18);
     }
 
     protected override void OnMouseLeave(EventArgs e)

@@ -25,6 +25,7 @@ public sealed class CachePanel : UserControl, IThemeable
     private readonly AddressSplitView _split = new() { Dock = DockStyle.Top, Height = 168 };
     private readonly DataGridView _grid = new();
     private readonly FlashTracker<int> _flash = new() { Duration = TimeSpan.FromMilliseconds(1600) };
+    private readonly ThemedToolTip _toolTip = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 40 };
     private Palette _p = ThemeManager.Current;
     private CpuState? _state;
@@ -60,7 +61,16 @@ public sealed class CachePanel : UserControl, IThemeable
         _grid.AllowUserToDeleteRows = false;
         _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         _grid.MultiSelect = false;
-        _grid.ShowCellToolTips = true;
+        _grid.ShowCellToolTips = false;
+        _grid.CellMouseEnter += (_, e) =>
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            string tip = _grid.Rows[e.RowIndex].Cells[e.ColumnIndex].ToolTipText;
+            if (tip.Length == 0) return;
+            var pt = _grid.PointToClient(Cursor.Position);
+            _toolTip.ShowAt(tip, _grid, pt.X + 16, pt.Y + 18);
+        };
+        _grid.CellMouseLeave += (_, _) => _toolTip.Hide(_grid);
         AddColumn("SET", 40);
         AddColumn("WAY", 40);
         AddColumn("V", 26);
@@ -219,11 +229,11 @@ public sealed class CachePanel : UserControl, IThemeable
     private void AddColumn(string header, int width)
     {
         var col = new DataGridViewTextBoxColumn { HeaderText = header, SortMode = DataGridViewColumnSortMode.NotSortable };
-        if (width > 0) col.Width = width;
+        if (width > 0) col.Width = this.Px(width);
         else
         {
             col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            col.MinimumWidth = 120;
+            col.MinimumWidth = this.Px(120);
         }
 
         _grid.Columns.Add(col);
@@ -257,7 +267,12 @@ public sealed class CachePanel : UserControl, IThemeable
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _timer.Dispose();
+        if (disposing)
+        {
+            _timer.Dispose();
+            _toolTip.Dispose();
+        }
+
         base.Dispose(disposing);
     }
 }

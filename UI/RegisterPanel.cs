@@ -15,6 +15,7 @@ public sealed class RegisterPanel : UserControl, IThemeable
     private readonly DataGridView _grid = new();
     private readonly ContextMenuStrip _menu = new();
     private readonly FlashTracker<int> _flash = new();
+    private readonly ThemedToolTip _toolTip = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 40 };
     private readonly Dictionary<int, NumberFormat> _rowFormats = new();
     private readonly int[] _previous = new int[RegisterFile.Count + 2];
@@ -40,10 +41,19 @@ public sealed class RegisterPanel : UserControl, IThemeable
         _grid.AllowUserToResizeRows = false;
         _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         _grid.MultiSelect = false;
-        _grid.ShowCellToolTips = true;
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Reg", HeaderText = "REG", Width = 60, SortMode = DataGridViewColumnSortMode.NotSortable });
+        _grid.ShowCellToolTips = false;
+        _grid.CellMouseEnter += (_, e) =>
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            string tip = _grid.Rows[e.RowIndex].Cells[e.ColumnIndex].ToolTipText;
+            if (tip.Length == 0) return;
+            var pt = _grid.PointToClient(Cursor.Position);
+            _toolTip.ShowAt(tip, _grid, pt.X + 16, pt.Y + 18);
+        };
+        _grid.CellMouseLeave += (_, _) => _toolTip.Hide(_grid);
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Reg", HeaderText = "REG", Width = this.Px(72), SortMode = DataGridViewColumnSortMode.NotSortable });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Value", HeaderText = "VALUE", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, SortMode = DataGridViewColumnSortMode.NotSortable });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Writer", HeaderText = "LAST WRITER", Width = 130, SortMode = DataGridViewColumnSortMode.NotSortable });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Writer", HeaderText = "LAST WRITER", Width = this.Px(120), SortMode = DataGridViewColumnSortMode.NotSortable });
         for (int i = 0; i < RegisterFile.Count; i++) _grid.Rows.Add($"R{i}", "0", string.Empty);
         _grid.Rows.Add("PC", "0", string.Empty);
         _grid.Rows.Add("FLAGS", string.Empty, string.Empty);
@@ -183,7 +193,12 @@ public sealed class RegisterPanel : UserControl, IThemeable
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _timer.Dispose();
+        if (disposing)
+        {
+            _timer.Dispose();
+            _toolTip.Dispose();
+        }
+
         base.Dispose(disposing);
     }
 }

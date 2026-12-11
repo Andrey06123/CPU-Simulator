@@ -5,6 +5,9 @@ namespace CpuSimulator.UI;
 /// <summary>Drawing helpers shared by the custom-painted controls.</summary>
 public static class GraphicsExtensions
 {
+    /// <summary>Scales a 96-DPI pixel length to the control's monitor DPI (DataGridView column widths are not auto-scaled).</summary>
+    public static int Px(this Control control, int pixels) => (int)Math.Round(pixels * control.DeviceDpi / 96f);
+
     /// <summary>Builds a rounded rectangle path.</summary>
     public static GraphicsPath RoundedRect(RectangleF r, float radius)
     {

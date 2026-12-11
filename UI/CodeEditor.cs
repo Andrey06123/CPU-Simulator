@@ -30,7 +30,7 @@ public sealed class CodeEditor : UserControl, IThemeable
     private readonly Label _problemsHeader = new();
     private readonly Panel _problemsPanel = new();
     private readonly System.Windows.Forms.Timer _debounce = new() { Interval = 350 };
-    private readonly ToolTip _toolTip = new() { InitialDelay = 500, AutoPopDelay = 20000, ReshowDelay = 200 };
+    private readonly ThemedToolTip _toolTip = new();
     private readonly HashSet<int> _breakpoints = new();
     private readonly HashSet<int> _errorLines = new();
     private readonly Stack<(string Text, int Caret)> _undo = new();
@@ -398,7 +398,7 @@ public sealed class CodeEditor : UserControl, IThemeable
         _tipLine = line;
         string? tip = line >= 0 ? TooltipProvider(line) : null;
         if (tip is null) _toolTip.Hide(_text);
-        else _toolTip.Show(tip, _text, e.X + 18, e.Y + 20, 20000);
+        else _toolTip.ShowAt(tip, _text, e.X + 18, e.Y + 20);
     }
 
     private void DrawProblem(object? sender, DrawItemEventArgs e)

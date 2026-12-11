@@ -16,6 +16,7 @@ public sealed class MemoryPanel : UserControl, IThemeable
     private readonly TextBox _goto = new() { Width = 70, PlaceholderText = "0x0000" };
     private readonly DataGridView _grid = new();
     private readonly FlashTracker<int> _flash = new();
+    private readonly ThemedToolTip _toolTip = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 40 };
     private Palette _p = ThemeManager.Current;
     private CpuState? _state;
@@ -55,14 +56,21 @@ public sealed class MemoryPanel : UserControl, IThemeable
         _grid.AllowUserToAddRows = false;
         _grid.AllowUserToDeleteRows = false;
         _grid.SelectionMode = DataGridViewSelectionMode.CellSelect;
-        _grid.ShowCellToolTips = true;
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "ADDRESS", Width = 70, SortMode = DataGridViewColumnSortMode.NotSortable });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "LABEL", Width = 64, SortMode = DataGridViewColumnSortMode.NotSortable });
+        _grid.ShowCellToolTips = false;
+        _grid.CellMouseEnter += (_, e) =>
+        {
+            string? tip = TooltipFor(e.RowIndex, e.ColumnIndex);
+            if (tip is null) return;
+            var pt = _grid.PointToClient(Cursor.Position);
+            _toolTip.ShowAt(tip, _grid, pt.X + 16, pt.Y + 18);
+        };
+        _grid.CellMouseLeave += (_, _) => _toolTip.Hide(_grid);
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "ADDRESS", Width = this.Px(70), SortMode = DataGridViewColumnSortMode.NotSortable });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "LABEL", Width = this.Px(64), SortMode = DataGridViewColumnSortMode.NotSortable });
         for (int i = 0; i < WordsPerRow; i++)
-            _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = $"+{i * 4:X}", Width = 92, SortMode = DataGridViewColumnSortMode.NotSortable });
+            _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = $"+{i * 4:X}", Width = this.Px(92), SortMode = DataGridViewColumnSortMode.NotSortable });
         _grid.CellValueNeeded += OnCellValueNeeded;
         _grid.CellFormatting += OnCellFormatting;
-        _grid.CellToolTipTextNeeded += OnToolTipNeeded;
 
         _timer.Tick += (_, _) =>
         {
@@ -133,7 +141,7 @@ public sealed class MemoryPanel : UserControl, IThemeable
             NumberFormat.Signed => 100,
             _ => 92,
         };
-        for (int i = 0; i < WordsPerRow; i++) _grid.Columns[2 + i].Width = width;
+        for (int i = 0; i < WordsPerRow; i++) _grid.Columns[2 + i].Width = this.Px(width);
     }
 
     private void OnCellValueNeeded(object? sender, DataGridViewCellValueEventArgs e)
@@ -195,10 +203,10 @@ public sealed class MemoryPanel : UserControl, IThemeable
         e.CellStyle.BackColor = back;
     }
 
-    private void OnToolTipNeeded(object? sender, DataGridViewCellToolTipTextNeededEventArgs e)
+    private string? TooltipFor(int rowIndex, int columnIndex)
     {
-        if (_state is null || e.RowIndex < 0 || e.ColumnIndex < 2) return;
-        int word = e.RowIndex * WordsPerRow + e.ColumnIndex - 2;
+        if (_state is null || rowIndex < 0 || columnIndex < 2) return null;
+        int word = rowIndex * WordsPerRow + columnIndex - 2;
         uint address = (uint)word * 4;
         string label = _program?.DataLabelAt((int)address) is { } l ? $"  ({l})" : string.Empty;
         string text = $"Mem[0x{address.ToString("X4", CultureInfo.InvariantCulture)}]{label}\n{NumberFormatter.Describe(_previous[word])}";
@@ -209,12 +217,17 @@ public sealed class MemoryPanel : UserControl, IThemeable
             if (cached != _previous[word]) text += $"\nCache holds the newer value {cached}; memory is stale until the line is written back.";
         }
 
-        e.ToolTipText = text;
+        return text;
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _timer.Dispose();
+        if (disposing)
+        {
+            _timer.Dispose();
+            _toolTip.Dispose();
+        }
+
         base.Dispose(disposing);
     }
 }
